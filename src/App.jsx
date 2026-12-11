@@ -270,8 +270,10 @@ function App({ authProfile, onSignOut }) {
   }, [refreshAll])
 
   const productsActive = products.filter(p => p.status !== 'inactive' && p.status !== 'discontinued')
-  // Each product row is one size/color SKU; the storefront groups variants of the same product name into one listing.
-  const productListings = new Set(productsActive.map(p => String(p.product_name || '').trim().toLowerCase()).filter(Boolean)).size
+  // Each product row is one size/color SKU. Unique products = distinct names; product listings = distinct name + color (one storefront card per color).
+  const norm1 = v => String(v || '').trim().toLowerCase()
+  const uniqueProducts = new Set(productsActive.map(p => norm1(p.product_name)).filter(Boolean)).size
+  const productListings = new Set(productsActive.filter(p => norm1(p.product_name)).map(p => `${norm1(p.product_name)}|${norm1(p.color)}`)).size
   const totalStock = products.reduce((sum, p) => sum + Number(p.current_stock || 0), 0)
   const lowProducts = products.filter(p => p.status !== 'inactive' && p.current_stock > 0 && p.current_stock <= p.reorder_level)
   const outProducts = products.filter(p => p.status !== 'inactive' && p.current_stock <= 0)
@@ -685,12 +687,12 @@ function App({ authProfile, onSignOut }) {
   const dashboardPage = () => <>
     {heading('Dashboard', 'Live overview based on records in your P Retail Clothing Supabase workspace.', <>
       <SelectField label="" value={period} onChange={setPeriod} options={[{ value: '7', label: 'Last 7 days' }, { value: '30', label: 'Last 30 days' }, { value: '90', label: 'Last 90 days' }, { value: 'all', label: 'All time' }]} />
-      <Button kind="outline" onClick={() => exportCSV('pretail-dashboard.csv', [['Metric', 'Value'], ['Sales', salesTotal], ['Transactions', transactions.length], ['SKUs/Variants', products.length], ['Product listings', productListings], ['Customers', customers.length], ['Stock units', totalStock]])}>Export</Button>
+      <Button kind="outline" onClick={() => exportCSV('pretail-dashboard.csv', [['Metric', 'Value'], ['Sales', salesTotal], ['Transactions', transactions.length], ['SKUs/Variants', products.length], ['Product listings', productListings], ['Unique products', uniqueProducts], ['Customers', customers.length], ['Stock units', totalStock]])}>Export</Button>
     </>)}
     <div className="metrics six">
       <Kpi label="Completed Sales" value={money(dashTrend.curTotal)} sub="vs previous period" cur={dashTrend.curTotal} prev={dashTrend.prevTotal} spark={dashTrend.cur.map(b => b.value)} />
       <Kpi label="Completed Orders" value={number(dashTrend.curOrders)} sub="vs previous period" cur={dashTrend.curOrders} prev={dashTrend.prevOrders} spark={dashTrend.cur.map(b => b.orders)} />
-      <Metric label="Active SKUs/Variants" value={number(productsActive.length)} sub={`${number(productListings)} product listings in store`} />
+      <Metric label="Active SKUs/Variants" value={number(productsActive.length)} sub={`${number(productListings)} product listings · ${number(uniqueProducts)} unique products`} />
       <Metric label="Customers" value={number(customers.length)} sub="Organization records" />
       <Metric label="Low Stock" value={number(lowProducts.length)} sub="At or below reorder level" tone="amber" />
       <Metric label="Out of Stock" value={number(outProducts.length)} sub="Requires replenishment" tone="red" />
@@ -721,7 +723,7 @@ function App({ authProfile, onSignOut }) {
       <Button kind="outline" onClick={() => exportCSV('pretail-products.csv', [['SKU', 'Product', 'Category', 'Size', 'Color', 'Cost', 'Selling price', 'Stock', 'Reorder level', 'Status'], ...products.map(p => [p.sku, p.product_name, categories.find(c => c.category_id === p.category_id)?.category_name, p.size, p.color, p.cost_price, p.selling_price, p.current_stock, p.reorder_level, p.status])])}>Export</Button>
       {isAdmin && <Button onClick={() => openModal('Add Product')}>Add Product</Button>}
     </>)}
-    <div className="metrics five"><Metric label="All SKUs/Variants" value={number(products.length)} sub="Including inactive records" /><Metric label="Active SKUs/Variants" value={number(productsActive.length)} sub="Size/color items you can sell" /><Metric label="Product Listings" value={number(productListings)} sub="Variants grouped by product name, as customers see them" /><Metric label="Low stock" value={lowProducts.length} sub="Reorder recommended" tone="amber" /><Metric label="Out of stock" value={outProducts.length} sub="Replenishment needed" tone="red" /></div>
+    <div className="metrics six"><Metric label="All SKUs/Variants" value={number(products.length)} sub="Including inactive records" /><Metric label="Active SKUs/Variants" value={number(productsActive.length)} sub="Size/color items you can sell" /><Metric label="Product Listings" value={number(productListings)} sub="Name + color, one card per color in the store" /><Metric label="Unique Products" value={number(uniqueProducts)} sub="Distinct product names" /><Metric label="Low stock" value={lowProducts.length} sub="Reorder recommended" tone="amber" /><Metric label="Out of stock" value={outProducts.length} sub="Replenishment needed" tone="red" /></div>
     <div className="panel"><div className="tabs">{['All', 'Active', 'Inactive', 'Low stock', 'Out of stock'].map(t => <button className={tab === t ? 'active' : ''} key={t} onClick={() => setTab(t)}>{t}</button>)}</div>{searchbar('Search by product, SKU, size, or color...')}
       <DataTable headers={['Product', 'SKU', 'Category', 'Variant', 'Selling price', 'Stock', 'Status', 'Actions']} rows={productRows} empty="No products match this filter." />
     </div>
